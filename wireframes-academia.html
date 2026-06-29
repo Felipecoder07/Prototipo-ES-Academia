@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Protótipo — Sistema de Gerenciamento de Academia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#FAF7F2;
+    --ink:#14171F;
+    --ink-soft:#5B6273;
+    --ink-faint:#9298A6;
+    --brand:#FF4D29;
+    --brand-dark:#C9381A;
+    --brand-tint:#FFE7DF;
+    --navy:#11203B;
+    --navy-soft:#1C3257;
+    --green:#1F9D55;
+    --green-bg:#E6F6EC;
+    --amber:#A6690A;
+    --amber-bg:#FCEFD9;
+    --amber-strong:#F2A93B;
+    --red:#E2473A;
+    --red-bg:#FBE7E5;
+    --gray:#9DA3AC;
+    --gray-bg:#EEF0F2;
+    --line:#E8E1D4;
+    --radius:22px;
+    --shadow: 0 18px 40px -18px rgba(17,32,59,0.35);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:'IBM Plex Sans', sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,h4{font-family:'Bricolage Grotesque', sans-serif; margin:0;}
+  button{font-family:inherit; cursor:pointer;}
+  .app-shell{max-width:1280px; margin:0 auto; padding:28px 24px 60px;}
+
+  /* ---------- TOPBAR ---------- */
+  .topbar{
+    display:flex; align-items:flex-start; justify-content:space-between;
+    flex-wrap:wrap; gap:18px; margin-bottom:28px; padding-bottom:20px;
+    border-bottom:1px solid var(--line);
+  }
+  .brand-mark{display:flex; align-items:center; gap:10px;}
+  .brand-dot{width:14px; height:14px; border-radius:50%; background:var(--brand); flex:none;}
+  .brand-mark h1{font-size:22px; letter-spacing:-0.02em;}
+  .brand-sub{font-size:13px; color:var(--ink-soft); margin-top:4px;}
+  .brand-sub b{color:var(--ink);}
+  .context-switch{display:flex; gap:8px; background:#fff; border:1px solid var(--line); border-radius:14px; padding:5px;}
+  .ctx-btn{
+    border:none; background:transparent; padding:9px 16px; border-radius:10px;
+    font-size:13.5px; font-weight:600; color:var(--ink-soft); transition:.15s;
+  }
+  .ctx-btn.active{background:var(--navy); color:#fff;}
+  .ctx-btn:focus-visible{outline:2px solid var(--brand); outline-offset:2px;}
+
+  /* ---------- STAGE LAYOUT ---------- */
+  .stage{display:grid; grid-template-columns:380px 1fr; gap:32px; align-items:start;}
+  @media (max-width:900px){ .stage{grid-template-columns:1fr;} }
+  .device-wrap{display:flex; justify-content:center;}
+  .device-wrap.hidden{display:none;}
+
+  /* ---------- PHONE FRAME ---------- */
+  .phone{
+    width:340px; background:var(--navy); border-radius:42px; padding:14px;
+    box-shadow:var(--shadow); position:relative;
+  }
+  .phone-inner{background:var(--bg); border-radius:30px; overflow:hidden; height:680px; display:flex; flex-direction:column; position:relative;}
+  .notch{
+    position:absolute; top:14px; left:50%; transform:translateX(-50%);
+    width:90px; height:20px; background:var(--navy); border-radius:0 0 14px 14px; z-index:5;
+  }
+  .statusbar{
+    display:flex; justify-content:space-between; align-items:center;
+    font-size:11px; font-weight:600; color:var(--ink); padding:14px 22px 4px;
+    font-family:'IBM Plex Mono', monospace;
+  }
+  .screen-area{flex:1; overflow-y:auto; padding:6px 18px 18px; position:relative;}
+  .screen-area::-webkit-scrollbar{width:0;}
+  .tabbar{
+    display:flex; border-top:1px solid var(--line); background:#fff;
+    padding:8px 6px 12px;
+  }
+  .tab-btn{
+    flex:1; display:flex; flex-direction:column; align-items:center; gap:3px;
+    background:transparent; border:none; padding:6px 2px; border-radius:12px;
+    color:var(--ink-faint); font-size:10.5px; font-weight:600;
+  }
+  .tab-btn .ic{font-size:18px;}
+  .tab-btn.active{color:var(--brand);}
+  .tab-btn:focus-visible{outline:2px solid var(--brand); outline-offset:1px;}
+
+  /* push notification overlay */
+  .push-toast{
+    position:absolute; top:38px; left:10px; right:10px; z-index:30;
+    background:#1B1F2A; color:#fff; border-radius:16px; padding:12px 14px;
+    display:flex; gap:10px; align-items:flex-start; box-shadow:0 14px 30px -10px rgba(0,0,0,.5);
+    transform:translateY(-130%); transition:transform .35s cubic-bezier(.2,.9,.3,1.2);
+    font-size:12px;
+  }
+  .push-toast.show{transform:translateY(0);}
+  .push-toast .pt-ic{font-size:18px;}
+  .push-toast .pt-link{color:#FFB199; font-weight:700; text-decoration:underline; cursor:pointer; display:inline-block; margin-top:4px;}
+
+  /* generic toast */
+  .toast{
+    position:absolute; bottom:14px; left:14px; right:14px; z-index:25;
+    background:var(--ink); color:#fff; padding:11px 14px; border-radius:14px;
+    font-size:12.5px; display:flex; align-items:center; gap:8px;
+    opacity:0; transform:translateY(8px); transition:.25s;
+  }
+  .toast.show{opacity:1; transform:translateY(0);}
+
+  /* ---------- KIOSK FRAME ---------- */
+  .kiosk{
+    width:380px; background:linear-gradient(180deg,#1C3257,#11203B);
+    border-radius:26px; padding:22px; box-shadow:var(--shadow); color:#fff;
+    display:flex; flex-direction:column; align-items:center; gap:18px;
+  }
+  .kiosk-screen{
+    width:100%; background:var(--bg); border-radius:18px; padding:26px 20px;
+    color:var(--ink); min-height:360px; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; text-align:center; gap:14px;
+  }
+  .kiosk-stand{width:90px; height:14px; background:#0C1626; border-radius:0 0 10px 10px;}
+  .kiosk-controls{display:flex; flex-wrap:wrap; gap:8px; justify-content:center;}
+  .kiosk-controls button{
+    background:rgba(255,255,255,0.08); color:#fff; border:1px solid rgba(255,255,255,.18);
+    padding:9px 12px; border-radius:10px; font-size:11.5px; font-weight:600;
+  }
+  .kiosk-controls button:hover{background:rgba(255,255,255,0.16);}
+  .fingerprint{font-size:54px; line-height:1;}
+  .ring{
+    width:120px; height:120px; border-radius:50%; border:4px solid var(--line);
+    display:flex; align-items:center; justify-content:center; position:relative;
+  }
+  .ring.scanning{border-color:var(--brand); animation:pulse 1s infinite;}
+  .ring.ok{border-color:var(--green);}
+  .ring.fail{border-color:var(--red);}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,77,41,.4);} 70%{box-shadow:0 0 0 14px rgba(255,77,41,0);} 100%{box-shadow:0 0 0 0 rgba(255,77,41,0);}}
+
+  /* ---------- SCREEN CONTENT (shared) ---------- */
+  .scr-title{font-size:20px; margin:14px 0 4px; letter-spacing:-0.01em;}
+  .scr-us{
+    display:inline-flex; align-items:center; gap:6px; font-size:10.5px; font-weight:700;
+    color:var(--brand-dark); background:var(--brand-tint); padding:3px 9px; border-radius:8px;
+    letter-spacing:.03em; text-transform:uppercase; margin-bottom:6px;
+  }
+  .greet{font-size:13px; color:var(--ink-soft); margin-bottom:14px;}
+  .card{background:#fff; border:1px solid var(--line); border-radius:16px; padding:14px; margin-bottom:12px;}
+  .card.highlight{border:1.5px solid var(--brand); background:linear-gradient(180deg,#fff,#FFF6F3);}
+  .row{display:flex; align-items:center; justify-content:space-between; gap:10px;}
+  .small{font-size:11.5px; color:var(--ink-soft);}
+  .skel{height:14px; background:linear-gradient(90deg,#eee,#f6f6f6,#eee); border-radius:6px; margin-bottom:8px; animation:shimmer 1.2s infinite;}
+  @keyframes shimmer{0%{opacity:.5;} 50%{opacity:1;} 100%{opacity:.5;}}
+
+  .banner{
+    display:flex; gap:10px; align-items:flex-start; border-radius:16px; padding:12px 14px; margin-bottom:14px;
+    border:1px solid var(--amber-strong); background:var(--amber-bg); color:#6B4400;
+  }
+  .banner.ok{border-color:var(--green); background:var(--green-bg); color:#0F5C30;}
+  .banner .b-ic{font-size:18px;}
+  .banner b{display:block; font-size:12.5px; margin-bottom:2px;}
+  .banner span{font-size:11.5px; line-height:1.4;}
+  .btn{
+    border:none; border-radius:11px; padding:9px 14px; font-size:12px; font-weight:700;
+    background:var(--brand); color:#fff;
+  }
+  .btn.ghost{background:transparent; border:1.4px solid var(--ink); color:var(--ink); padding:8px 13px;}
+  .btn.sm{padding:6px 10px; font-size:11px; border-radius:9px;}
+  .btn:focus-visible, a:focus-visible, .tag:focus-visible{outline:2px solid var(--navy); outline-offset:2px;}
+
+  .pill{display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:700; padding:4px 10px; border-radius:999px;}
+  .pill.pago{background:var(--green-bg); color:var(--green);}
+  .pill.proximo{background:var(--amber-bg); color:var(--amber);}
+  .pill.vencido{background:var(--red-bg); color:var(--red);}
+
+  .ex-item{display:flex; align-items:center; gap:12px; padding:11px 0; border-bottom:1px solid var(--line);}
+  .ex-item:last-child{border-bottom:none;}
+  .ex-cat{width:34px; height:34px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:16px; background:var(--gray-bg); flex:none;}
+  .ex-name{font-size:13px; font-weight:600;}
+  .ex-meta{font-size:11px; color:var(--ink-soft);}
+  .ex-check{
+    width:26px; height:26px; border-radius:50%; border:1.6px solid var(--line); flex:none;
+    display:flex; align-items:center; justify-content:center; font-size:13px; color:#fff;
+    background:#fff; transition:.15s;
+  }
+  .ex-check.done{background:var(--green); border-color:var(--green);}
+  .ex-item.done .ex-name{color:var(--ink-faint); text-decoration:line-through;}
+
+  .empty-state{text-align:center; padding:36px 12px; color:var(--ink-soft);}
+  .empty-state .e-ic{font-size:30px; display:block; margin-bottom:8px;}
+
+  .filters{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;}
+  .chip{border:1px solid var(--line); background:#fff; border-radius:999px; padding:6px 12px; font-size:11.5px; font-weight:600; color:var(--ink-soft);}
+  .chip.active{background:var(--navy); color:#fff; border-color:var(--navy);}
+
+  .week-grid{display:flex; flex-direction:column; gap:8px;}
+  .day-row{display:flex; gap:8px; align-items:flex-start;}
+  .day-label{width:38px; font-size:11px; font-weight:700; color:var(--ink-soft); padding-top:9px; flex:none;}
+  .day-classes{display:flex; flex-direction:column; gap:6px; flex:1;}
+  .class-block{border-radius:12px; padding:8px 10px; font-size:11.5px; border:1px solid transparent;}
+  .class-block.open{background:var(--green-bg); color:#0F5C30; border-color:#bfe7cf;}
+  .class-block.limited{background:var(--amber-bg); color:var(--amber); border-color:#f3dba3;}
+  .class-block.full{background:var(--gray-bg); color:var(--gray); text-decoration:line-through;}
+  .class-block b{display:block; font-size:12px;}
+
+  .modal-back{position:absolute; inset:0; background:rgba(17,23,31,.45); display:flex; align-items:flex-end; z-index:20; border-radius:0 0 30px 30px;}
+  .modal-sheet{background:#fff; width:100%; border-radius:20px 20px 0 0; padding:18px; animation:up .25s ease;}
+  @keyframes up{from{transform:translateY(30px); opacity:0;} to{transform:translateY(0); opacity:1;}}
+
+  /* USARP tooltip tag */
+  .usarp-tag{
+    display:inline-flex; align-items:center; justify-content:center; width:17px; height:17px;
+    border-radius:50%; background:var(--navy); color:#fff; font-size:10px; font-weight:700;
+    cursor:help; position:relative; margin-left:5px; flex:none;
+  }
+  .usarp-tag::after{
+    content:attr(data-tip); position:absolute; bottom:130%; left:50%; transform:translateX(-50%) translateY(4px);
+    background:var(--ink); color:#fff; font-size:10.5px; line-height:1.4; font-weight:500;
+    padding:8px 10px; border-radius:10px; width:190px; opacity:0; pointer-events:none;
+    transition:.15s; z-index:40; text-align:left;
+  }
+  .usarp-tag:hover::after, .usarp-tag:focus-visible::after{opacity:1; transform:translateX(-50%) translateY(0);}
+
+  /* ---------- USARP SIDE PANEL ---------- */
+  .usarp-panel{background:#fff; border:1px solid var(--line); border-radius:var(--radius); padding:22px; align-self:flex-start; position:sticky; top:24px;}
+  .usarp-panel h3{font-size:16px; margin-bottom:3px;}
+  .usarp-panel .ph-sub{font-size:12px; color:var(--ink-soft); margin-bottom:16px;}
+  .usarp-card{background:var(--bg); border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin-bottom:10px;}
+  .usarp-card .uc-mech{font-size:11px; font-weight:700; color:var(--brand-dark); text-transform:uppercase; letter-spacing:.03em; margin-bottom:3px;}
+  .usarp-card p{font-size:12.5px; line-height:1.5; margin:0; color:var(--ink);}
+  .legend{display:flex; gap:14px; margin-top:18px; padding-top:14px; border-top:1px solid var(--line); flex-wrap:wrap;}
+  .legend span{font-size:11px; color:var(--ink-soft); display:flex; align-items:center; gap:5px;}
+  .legend i{width:9px; height:9px; border-radius:50%; display:inline-block;}
+
+  footer.note{max-width:1280px; margin:26px auto 0; font-size:11.5px; color:var(--ink-faint); text-align:center; padding:0 24px;}
+</style>
+</head>
+<body>
+<div class="app-shell">
+
+  <div class="topbar">
+    <div>
+      <div class="brand-mark"><span class="brand-dot"></span><h1>Pulse Academia — Protótipo</h1></div>
+      <div class="brand-sub">Persona: <b>Carlos Eduardo</b>, 34 anos · advogado, 4x/semana, pouco tempo para burocracia · Mecanismos USARP aplicados</div>
+    </div>
+    <div class="context-switch" role="group" aria-label="Trocar contexto de visualização">
+      <button class="ctx-btn active" id="ctxBtnAluno" onclick="setCtx('aluno')">📱 App do Aluno</button>
+      <button class="ctx-btn" id="ctxBtnTerminal" onclick="setCtx('terminal')">🖥️ Terminal de Check-in</button>
+    </div>
+  </div>
+
+  <div class="stage">
+
+    <!-- ALUNO CONTEXT -->
+    <div class="device-wrap" id="alunoWrap">
+      <div class="phone">
+        <div class="notch"></div>
+        <div class="phone-inner">
+          <div class="statusbar"><span>9:41</span><span>● ● ●  📶  🔋</span></div>
+          <div class="screen-area" id="screenArea"></div>
+          <nav class="tabbar">
+            <button class="tab-btn" data-tab="inicio" onclick="setTab('inicio')"><span class="ic">🏠</span>Início</button>
+            <button class="tab-btn" data-tab="treinos" onclick="setTab('treinos')"><span class="ic">🏋️</span>Treinos</button>
+            <button class="tab-btn" data-tab="agenda" onclick="setTab('agenda')"><span class="ic">📅</span>Agenda</button>
+            <button class="tab-btn" data-tab="financeiro" onclick="setTab('financeiro')"><span class="ic">💳</span>Financeiro</button>
+          </nav>
+        </div>
+      </div>
+    </div>
+
+    <!-- TERMINAL CONTEXT -->
+    <div class="device-wrap hidden" id="terminalWrap">
+      <div class="kiosk">
+        <div class="small" style="color:#B9C3D6; font-weight:700; letter-spacing:.04em; text-transform:uppercase; font-size:11px;">Terminal de Entrada · Recepção</div>
+        <div class="kiosk-screen" id="kioskScreen"></div>
+        <div class="kiosk-controls" id="kioskControls"></div>
+        <div class="kiosk-stand"></div>
+      </div>
+    </div>
+
+    <!-- USARP PANEL -->
+    <aside class="usarp-panel">
+      <h3 id="panelTitle">Critérios USARP aplicados</h3>
+      <div class="ph-sub" id="panelSub">Tela: Início</div>
+      <div id="usarpList"></div>
+      <div class="legend">
+        <span><i style="background:var(--green)"></i>Pago / vaga livre</span>
+        <span><i style="background:var(--amber-strong)"></i>Próx. vencimento / vaga limitada</span>
+        <span><i style="background:var(--red)"></i>Vencido / negado</span>
+      </div>
+    </aside>
+
+  </div>
+</div>
+
+<footer class="note">Protótipo de média/alta fidelidade — Sistema de Gerenciamento de Academia · Trabalho Prático 2 · Engenharia de Software · UFC Russas</footer>
+
+<script>
+/* ---------------- STATE ---------------- */
+const state = {
+  ctx:'aluno',
+  tab:'inicio',
+  dueSoon:true,
+  reminderPref:7,
+  workoutAssigned:true,
+  exercises:[
+    {id:1, name:'Supino reto', sets:'4x10', load:'40kg', cat:'💪', done:false},
+    {id:2, name:'Puxada frontal', sets:'4x12', load:'48kg', cat:'💪', done:false},
+    {id:3, name:'Esteira', sets:'20min', load:'Z2', cat:'🏃', done:true},
+    {id:4, name:'Mobilidade de quadril', sets:'3x8', load:'-', cat:'🤸', done:false},
+  ],
+  payments:[
+    {m:'Junho/2026', value:'R$ 139,90', due:'05/07/2026', status:'proximo'},
+    {m:'Maio/2026', value:'R$ 139,90', due:'05/06/2026', status:'pago'},
+    {m:'Abril/2026', value:'R$ 139,90', due:'05/05/2026', status:'pago'},
+    {m:'Março/2026', value:'R$ 139,90', due:'05/04/2026', status:'vencido'},
+  ],
+  agendaFilter:{mod:'all', day:'all'},
+  openClass:null,
+  kioskMode:'idle' // idle | scanning | ok | fail1 | fail2 | overdue | login
+};
+
+const classes = [
+  {id:1, day:'Seg', time:'07:00', mod:'Musculação', vac:'open'},
+  {id:2, day:'Seg', time:'18:30', mod:'Spinning', vac:'limited'},
+  {id:3, day:'Ter', time:'19:00', mod:'Yoga', vac:'open'},
+  {id:4, day:'Qua', time:'07:00', mod:'Musculação', vac:'open'},
+  {id:5, day:'Qua', time:'18:30', mod:'Funcional', vac:'full'},
+  {id:6, day:'Qui', time:'19:00', mod:'Spinning', vac:'limited'},
+  {id:7, day:'Sex', time:'07:00', mod:'Yoga', vac:'open'},
+  {id:8, day:'Sex', time:'18:30', mod:'Musculação', vac:'open'},
+];
+
+/* ---------------- USARP MAP (texto extraído do relatório) ---------------- */
+const storyMap = {
+  inicio: { id: 'US07', text: 'Como aluno matriculado, eu gostaria de receber avisos sobre o vencimento da mensalidade, para conseguir evitar atrasos e multas.' },
+  treinos: { id: 'US03', text: 'Como aluno matriculado, eu gostaria de acessar meus treinos pelo sistema, para conseguir acompanhar meus exercícios de forma prática.' },
+  agenda: { id: 'US10', text: 'Como aluno matriculado, eu gostaria de visualizar os horários de aulas e atividades disponíveis, para conseguir organizar minha rotina de treinos com antecedência.' },
+  financeiro: { id: 'US06', text: 'Como aluno matriculado, eu gostaria de visualizar meus boletos e histórico de pagamentos, para conseguir controlar minhas mensalidades com autonomia.' },
+  terminal: { id: 'US12', text: 'Como aluno matriculado, eu gostaria de realizar autenticação biométrica na entrada da academia, para conseguir acessar a academia de forma rápida e segura.' }
+};
+
+const usarpMap = {
+  inicio:[
+    ['Notificação proativa','Push enviado 7 e 2 dias antes do vencimento — o aluno não precisa abrir o app para saber.'],
+    ['Destaque na tela inicial','Banner de alerta exibido quando o vencimento está a menos de 5 dias.'],
+    ['Controle do usuário','O aluno escolhe a antecedência do aviso (3, 5 ou 7 dias).'],
+    ['Acessibilidade','O alerta não depende só da cor: usa ícone + texto descritivo.'],
+  ],
+  treinos:[
+    ['Feedback','Indicador de carregamento ao buscar o plano de treino.'],
+    ['Visibilidade do status','Exercício concluído ganha destaque visual (check verde).'],
+    ['Consistência','Ícones padronizados por categoria: 💪 musculação, 🏃 cardio, 🤸 funcional.'],
+    ['Prevenção de erros','Confirmação (toast) ao marcar exercício como concluído.'],
+    ['Acessibilidade','Sugestão de visualização em paisagem no mobile durante o treino.'],
+  ],
+  agenda:[
+    ['Visualização em calendário','Agenda semanal com modalidade, horário e vagas.'],
+    ['Filtragem','Filtros por modalidade e por dia da semana.'],
+    ['Feedback de disponibilidade','Cores indicam vaga livre, limitada ou aula lotada.'],
+    ['Confirmação de reserva','Mensagem com data, horário e modalidade ao reservar.'],
+    ['Responsividade','Calendário adaptado ao mobile sem sobreposição de elementos.'],
+  ],
+  financeiro:[
+    ['Feedback visual de status','Cor indica pago (verde), vencido (vermelho) ou próximo (amarelo).'],
+    ['Acesso rápido','Atalho direto ao módulo financeiro na tela inicial.'],
+    ['Clareza','Valor, vencimento e situação hierarquizados, status em destaque.'],
+    ['Exportação','Download do comprovante em PDF sem precisar da recepção.'],
+    ['Histórico','Últimos 12 meses em ordem cronológica reversa, com filtro.'],
+  ],
+  terminal:[
+    ['Feedback imediato','Resultado da biometria exibido em até 5s (NF005), com sinal visual.'],
+    ['Tolerância a erros','Falha biométrica oferece login/senha automaticamente, sem precisar da recepção.'],
+    ['Confirmação de acesso','Nome do aluno e horário de check-in exibidos no terminal.'],
+    ['Segurança','Tentativas malsucedidas registradas com horário para consulta do administrador.'],
+    ['Orientação ao usuário','Instrução visual de como posicionar o dedo no leitor.'],
+  ],
+};
+
+/* ---------------- HELPERS ---------------- */
+function tag(tip){ return `<span class="usarp-tag" tabindex="0" data-tip="${tip}">i</span>`; }
+function showToast(msg, area){
+  const host = document.getElementById(area || 'screenArea');
+  const t = document.createElement('div');
+  t.className='toast'; t.innerHTML = msg;
+  host.appendChild(t);
+  requestAnimationFrame(()=>t.classList.add('show'));
+  setTimeout(()=>{ t.classList.remove('show'); setTimeout(()=>t.remove(),250); }, 2600);
+}
+
+/* ---------------- CONTEXT / TAB SWITCHING ---------------- */
+function setCtx(ctx){
+  state.ctx = ctx;
+  document.getElementById('ctxBtnAluno').classList.toggle('active', ctx==='aluno');
+  document.getElementById('ctxBtnTerminal').classList.toggle('active', ctx==='terminal');
+  document.getElementById('alunoWrap').classList.toggle('hidden', ctx!=='aluno');
+  document.getElementById('terminalWrap').classList.toggle('hidden', ctx!=='terminal');
+  if(ctx==='terminal'){ renderKiosk(); renderUsarp('terminal','Terminal de Check-in'); }
+  else { renderUsarp(state.tab, tabLabel(state.tab)); }
+}
+function tabLabel(t){ return {inicio:'Início', treinos:'Meus Treinos', agenda:'Agenda de Aulas', financeiro:'Financeiro'}[t]; }
+
+function setTab(tab){
+  state.tab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
+  renderUsarp(tab, tabLabel(tab));
+  if(tab==='treinos'){ renderLoadingThenTreinos(); }
+  else { renderScreen(); }
+}
+
+function renderUsarp(key, label){
+  const story = storyMap[key];
+  document.getElementById('panelSub').innerHTML = 
+    `Tela: ${label} &middot; Persona: Carlos Eduardo
+     <div style="margin-top:12px; padding:10px; background:var(--brand-tint); border-radius:8px; border:1px solid rgba(201,56,26,0.2); text-align:left;">
+       <strong style="color:var(--brand-dark); font-size:11px; text-transform:uppercase; letter-spacing:0.02em;">História em destaque (${story.id})</strong>
+       <div style="font-size:12.5px; color:var(--ink); margin-top:4px; line-height:1.4;">"${story.text}"</div>
+     </div>`;
+  const list = usarpMap[key] || [];
+  document.getElementById('usarpList').innerHTML = list.map(([m,d])=>`
+    <div class="usarp-card"><div class="uc-mech">${m}</div><p>${d}</p></div>
+  `).join('');
+}
+
+/* ---------------- RENDER SCREENS ---------------- */
+function renderScreen(){
+  const area = document.getElementById('screenArea');
+  if(state.tab==='inicio') area.innerHTML = screenInicio();
+  if(state.tab==='treinos') area.innerHTML = screenTreinos();
+  if(state.tab==='agenda') area.innerHTML = screenAgenda();
+  if(state.tab==='financeiro') area.innerHTML = screenFinanceiro();
+}
+
+function renderLoadingThenTreinos(){
+  const area = document.getElementById('screenArea');
+  area.innerHTML = `
+    <div class="scr-us">US03 · Alta prioridade</div>
+    <h2 class="scr-title">Meus Treinos</h2>
+    <div class="small" style="margin:10px 0 14px;">Carregando seu treino...${tag('Feedback: indicador de carregamento ao buscar o plano de treino.')}</div>
+    <div class="skel" style="width:80%"></div><div class="skel" style="width:95%"></div><div class="skel" style="width:60%"></div>
+    <div class="card" style="margin-top:14px;"><div class="skel" style="width:70%"></div><div class="skel" style="width:40%"></div></div>
+    <div class="card"><div class="skel" style="width:70%"></div><div class="skel" style="width:40%"></div></div>
+  `;
+  setTimeout(()=>{ if(state.tab==='treinos') area.innerHTML = screenTreinos(); }, 650);
+}
+
+/* ----- US03: Treinos ----- */
+function screenTreinos(){
+  if(!state.workoutAssigned){
+    return `
+      <div class="scr-us">US03 · Alta prioridade</div>
+      <h2 class="scr-title">Meus Treinos</h2>
+      <div class="empty-state">
+        <span class="e-ic">📋</span>
+        Seu treino ainda não foi cadastrado.<br>Fale com seu instrutor.
+      </div>
+      <div style="text-align:center;"><button class="btn ghost sm" onclick="toggleWorkout()">↺ Simular treino cadastrado</button></div>
+    `;
+  }
+  const rows = state.exercises.map(ex => `
+    <div class="ex-item ${ex.done?'done':''}">
+      <div class="ex-cat">${ex.cat}</div>
+      <div style="flex:1;">
+        <div class="ex-name">${ex.name}${tag('Consistência: ícone padronizado por categoria do exercício.')}</div>
+        <div class="ex-meta">${ex.sets} · ${ex.load}</div>
+      </div>
+      <button class="ex-check ${ex.done?'done':''}" aria-label="Marcar exercício concluído" onclick="toggleExercise(${ex.id})">${ex.done?'✓':''}</button>
+    </div>
+  `).join('');
+  return `
+    <div class="scr-us">US03 · Alta prioridade</div>
+    <h2 class="scr-title">Meus Treinos</h2>
+    <div class="greet">Treino de hoje · Quarta-feira</div>
+    <div class="card highlight">
+      <div class="row" style="margin-bottom:6px;">
+        <b style="font-size:13px;">Treino A — Superior + Mobilidade</b>
+        <span class="small">Visibilidade do status${tag('Treino do dia destacado com cor diferenciada em relação aos demais.')}</span>
+      </div>
+      ${rows}
+    </div>
+    <div style="text-align:center; margin-top:6px;">
+      <button class="btn ghost sm" onclick="toggleWorkout()">↺ Simular sem treino cadastrado</button>
+    </div>
+  `;
+}
+function toggleExercise(id){
+  const ex = state.exercises.find(e=>e.id===id);
+  ex.done = !ex.done;
+  document.getElementById('screenArea').innerHTML = screenTreinos();
+  if(ex.done) showToast('✓ Exercício marcado como concluído');
+}
+function toggleWorkout(){ state.workoutAssigned = !state.workoutAssigned; renderScreen(); }
+
+/* ----- US10: Agenda ----- */
+function screenAgenda(){
+  const mods = ['all','Musculação','Spinning','Yoga','Funcional'];
+  const days = ['all','Seg','Ter','Qua','Qui','Sex'];
+  const f = state.agendaFilter;
+  const filtered = classes.filter(c => (f.mod==='all'||c.mod===f.mod) && (f.day==='all'||c.day===f.day));
+  const byDay = {};
+  filtered.forEach(c=>{ (byDay[c.day] = byDay[c.day]||[]).push(c); });
+
+  if(state.openClass){
+    const c = classes.find(x=>x.id===state.openClass.id);
+    return screenAgendaBase(byDay) + classModal(c, state.openClass.mode);
+  }
+  return screenAgendaBase(byDay);
+}
+function screenAgendaBase(byDay){
+  const modChips = ['all','Musculação','Spinning','Yoga','Funcional'].map(m=>
+    `<button class="chip ${state.agendaFilter.mod===m?'active':''}" onclick="setAgendaFilter('mod','${m}')">${m==='all'?'Todas modalidades':m}</button>`).join('');
+  const dayChips = ['all','Seg','Ter','Qua','Qui','Sex'].map(d=>
+    `<button class="chip ${state.agendaFilter.day===d?'active':''}" onclick="setAgendaFilter('day','${d}')">${d==='all'?'Todos os dias':d}</button>`).join('');
+
+  let body = '';
+  const order=['Seg','Ter','Qua','Qui','Sex'];
+  order.forEach(d=>{
+    if(!byDay[d]) return;
+    body += `<div class="day-row"><div class="day-label">${d}</div><div class="day-classes">` +
+      byDay[d].map(c=>`
+        <div class="class-block ${c.vac}" tabindex="0" onclick="openClass(${c.id})">
+          <b>${c.time} · ${c.mod}</b>${c.vac==='open'?'Vagas disponíveis':c.vac==='limited'?'Vagas limitadas':'Lotada'}
+        </div>`).join('') + `</div></div>`;
+  });
+  if(!body) body = `<div class="empty-state"><span class="e-ic">🗓️</span>Nenhuma aula encontrada para esse filtro.</div>`;
+
+  return `
+    <div class="scr-us">US10 · Baixa prioridade</div>
+    <h2 class="scr-title">Agenda de Aulas</h2>
+    <div class="filters" style="margin-top:10px;">${modChips}</div>
+    <div class="filters">${dayChips}</div>
+    <div class="week-grid">${body}</div>
+  `;
+}
+function setAgendaFilter(key,val){ state.agendaFilter[key]=val; renderScreen(); }
+function openClass(id){ state.openClass = {id, mode:'view'}; renderScreen(); }
+function closeClass(){ state.openClass = null; renderScreen(); }
+function classModal(c, mode){
+  if(mode==='view'){
+    const vacText = c.vac==='full' ? 'Esta aula está lotada.' : c.vac==='limited' ? 'Restam poucas vagas.' : 'Há vagas disponíveis.';
+    return `
+      <div class="modal-back" onclick="if(event.target===this) closeClass()">
+        <div class="modal-sheet">
+          <div class="row"><b>${c.mod}</b><button class="btn ghost sm" onclick="closeClass()">Fechar</button></div>
+          <p class="small" style="margin:6px 0 12px;">${c.day} · ${c.time} — ${vacText}</p>
+          <button class="btn" style="width:100%;" onclick="reserveClass(${c.id})">Reservar aula${tag('Confirmação de reserva: exibe data, horário e modalidade ao reservar.')}</button>
+        </div>
+      </div>`;
+  }
+  if(mode==='full'){
+    return `
+      <div class="modal-back" onclick="if(event.target===this) closeClass()">
+        <div class="modal-sheet">
+          <div class="banner"><span class="b-ic">⚠️</span><div><b>Não há vagas disponíveis</b><span>Esta aula está lotada no momento.</span></div></div>
+          <button class="btn" style="width:100%;" onclick="closeClass()">Entrar na lista de espera</button>
+        </div>
+      </div>`;
+  }
+  if(mode==='ok'){
+    return `
+      <div class="modal-back" onclick="if(event.target===this) closeClass()">
+        <div class="modal-sheet">
+          <div class="banner ok"><span class="b-ic">✅</span><div><b>Reserva confirmada</b><span>${c.day} · ${c.time} — ${c.mod}</span></div></div>
+          <button class="btn ghost" style="width:100%;" onclick="closeClass()">Ok, entendi</button>
+        </div>
+      </div>`;
+  }
+}
+function reserveClass(id){
+  const c = classes.find(x=>x.id===id);
+  state.openClass = {id, mode: c.vac==='full' ? 'full' : 'ok'};
+  renderScreen();
+}
+
+/* ----- US06 / US07: Financeiro + Início ----- */
+function screenInicio(){
+  const banner = state.dueSoon ? `
+    <div class="banner">
+      <span class="b-ic">⚠️</span>
+      <div><b>Mensalidade vence em breve${tag('Destaque na tela inicial: banner exibido quando o vencimento está a menos de 5 dias.')}</b>
+      <span>R$ 139,90 — vencimento em 05/07/2026.</span></div>
+    </div>` : `
+    <div class="banner ok"><span class="b-ic">✅</span><div><b>Tudo em dia</b><span>Sua mensalidade está paga.</span></div></div>`;
+
+  return `
+    <div class="scr-us">US07 · Média prioridade</div>
+    <h2 class="scr-title">Olá, Carlos 👋</h2>
+    <div class="greet">Quarta-feira, 29 de junho</div>
+    ${banner}
+    <div class="card row">
+      <div><b style="font-size:13px;">Treino de hoje</b><div class="small">Treino A — Superior + Mobilidade</div></div>
+      <button class="btn sm" onclick="setTab('treinos')">Ver</button>
+    </div>
+    <div class="card row">
+      <div><b style="font-size:13px;">Próxima aula</b><div class="small">Spinning · Qui 19:00</div></div>
+      <button class="btn ghost sm" onclick="setTab('agenda')">Agenda</button>
+    </div>
+    <div class="card" style="margin-top:16px;">
+      <b style="font-size:12.5px;">Configurar antecedência do aviso${tag('Controle do usuário: aluno escolhe com quantos dias quer ser avisado.')}</b>
+      <div class="filters" style="margin-top:8px;">
+        ${[3,5,7].map(d=>`<button class="chip ${state.reminderPref===d?'active':''}" onclick="setReminder(${d})">${d} dias</button>`).join('')}
+      </div>
+    </div>
+    <div style="text-align:center; margin-top:14px; display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+      <button class="btn ghost sm" onclick="toggleDue()">↺ Alternar estado do pagamento</button>
+      <button class="btn ghost sm" onclick="simulatePush()">🔔 Simular notificação push</button>
+    </div>
+  `;
+}
+function toggleDue(){ state.dueSoon = !state.dueSoon; renderScreen(); }
+function setReminder(d){ state.reminderPref = d; renderScreen(); }
+function simulatePush(){
+  const phoneInner = document.querySelector('.phone-inner');
+  const existing = phoneInner.querySelector('.push-toast');
+  if(existing) existing.remove();
+  const el = document.createElement('div');
+  el.className = 'push-toast';
+  el.innerHTML = `<span class="pt-ic">🔔</span>
+    <div><b>Pulse Academia</b><br>Sua mensalidade de R$ 139,90 vence em ${state.reminderPref} dias (05/07).
+    <br><span class="pt-link" onclick="closePush(); setTab('financeiro')">Pagar agora</span></div>`;
+  phoneInner.appendChild(el);
+  requestAnimationFrame(()=>el.classList.add('show'));
+  setTimeout(closePush, 4200);
+}
+function closePush(){
+  const el = document.querySelector('.push-toast');
+  if(el){ el.classList.remove('show'); setTimeout(()=>el.remove(),300); }
+}
+
+function screenFinanceiro(){
+  const rows = state.payments.map(p=>`
+    <div class="card row">
+      <div>
+        <b style="font-size:13px;">${p.m}</b>
+        <div class="small">${p.value} · venc. ${p.due}</div>
+      </div>
+      <div style="text-align:right;">
+        <span class="pill ${p.status}">${p.status==='pago'?'Pago':p.status==='proximo'?'Próx. venc.':'Vencido'}${tag('Feedback visual de status: cor indica pago, vencido ou próximo do vencimento.')}</span><br>
+        ${p.status==='pago' ? `<button class="btn ghost sm" style="margin-top:6px;" onclick="downloadReceipt('${p.m}')">PDF</button>` : ''}
+      </div>
+    </div>
+  `).join('');
+  return `
+    <div class="scr-us">US06 · Média prioridade</div>
+    <h2 class="scr-title">Financeiro</h2>
+    <div class="small" style="margin:6px 0 14px;">Últimos 12 meses${tag('Histórico: últimos 12 meses em ordem cronológica reversa, com filtro por período.')} · ordem cronológica reversa</div>
+    ${rows}
+  `;
+}
+function downloadReceipt(m){ showToast('📄 Comprovante de ' + m + ' baixado'); }
+
+/* ----- US12: Terminal biométrico ----- */
+function renderKiosk(){
+  const screen = document.getElementById('kioskScreen');
+  const controls = document.getElementById('kioskControls');
+  const m = state.kioskMode;
+
+  if(m==='idle'){
+    screen.innerHTML = `
+      <div class="ring"><span class="fingerprint">🫆</span></div>
+      <div><b>Posicione o dedo no leitor</b><div class="small" style="margin-top:4px;">Aproxime o dedo indicador no centro do sensor${tag('Orientação ao usuário: instrução visual de como posicionar o dedo no leitor.')}</div></div>
+    `;
+    controls.innerHTML = `
+      <button onclick="biometricScan('ok')">✅ Simular leitura bem-sucedida</button>
+      <button onclick="biometricScan('fail')">❌ Simular falha (2x)</button>
+      <button onclick="biometricScan('overdue')">🚫 Simular pagamento em atraso</button>
+    `;
+    return;
+  }
+  if(m==='scanning'){
+    screen.innerHTML = `<div class="ring scanning"><span class="fingerprint">🫆</span></div><div class="small">Reconhecendo${tag('Feedback imediato: resultado exibido em até 5 segundos (NF005).')}…</div>`;
+    controls.innerHTML = '';
+    return;
+  }
+  if(m==='ok'){
+    screen.innerHTML = `
+      <div class="ring ok">✅</div>
+      <div><b>Bem-vindo, Carlos Eduardo${tag('Confirmação de acesso: nome do aluno e horário exibidos no terminal.')}</b>
+      <div class="small" style="margin-top:4px;">Check-in registrado às 09:41 · acesso liberado</div></div>
+    `;
+    controls.innerHTML = `<button onclick="resetKiosk()">↺ Reiniciar terminal</button>`;
+    return;
+  }
+  if(m==='fail1'){
+    screen.innerHTML = `<div class="ring fail">✕</div><div class="small">Leitura não reconhecida. Tente novamente.</div>`;
+    controls.innerHTML = `<button onclick="biometricFail2()">Tentar de novo (2ª tentativa)</button>`;
+    return;
+  }
+  if(m==='login'){
+    screen.innerHTML = `
+      <div><b>Falha na leitura biométrica${tag('Tolerância a erros: após 2 falhas, oferece login/senha automaticamente.')}</b>
+      <div class="small" style="margin:6px 0 10px;">Use login e senha para continuar</div>
+      <div style="display:flex; flex-direction:column; gap:8px; width:200px; margin:0 auto;">
+        <input placeholder="Usuário" style="padding:9px; border:1px solid var(--line); border-radius:9px; font-size:12px;">
+        <input placeholder="Senha" type="password" style="padding:9px; border:1px solid var(--line); border-radius:9px; font-size:12px;">
+      </div>
+      <div class="small" style="margin-top:10px; color:var(--ink-faint);">Tentativa malsucedida registrada no log de acesso${tag('Segurança: tentativas malsucedidas registradas com horário para o administrador.')}</div></div>
+    `;
+    controls.innerHTML = `<button onclick="resetKiosk()">↺ Reiniciar terminal</button>`;
+    return;
+  }
+  if(m==='overdue'){
+    screen.innerHTML = `
+      <div class="ring fail">🚫</div>
+      <div><b style="color:var(--red);">Acesso negado</b>
+      <div class="small" style="margin-top:4px;">Pagamento em atraso. Regularize sua situação na recepção.</div></div>
+    `;
+    controls.innerHTML = `<button onclick="resetKiosk()">↺ Reiniciar terminal</button>`;
+    return;
+  }
+}
+function biometricScan(result){
+  state.kioskMode='scanning'; renderKiosk();
+  setTimeout(()=>{
+    if(result==='ok'){ state.kioskMode='ok'; }
+    else if(result==='overdue'){ state.kioskMode='overdue'; }
+    else { state.kioskMode='fail1'; }
+    renderKiosk();
+  }, 1100);
+}
+function biometricFail2(){
+  state.kioskMode='scanning'; renderKiosk();
+  setTimeout(()=>{ state.kioskMode='login'; renderKiosk(); }, 1000);
+}
+function resetKiosk(){ state.kioskMode='idle'; renderKiosk(); }
+
+/* ---------------- INIT ---------------- */
+setTab('inicio');
+document.querySelector('.tab-btn[data-tab="inicio"]').classList.add('active');
+</script>
+</body>
+</html>
